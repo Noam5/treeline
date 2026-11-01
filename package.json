@@ -2,7 +2,7 @@
   "name": "treeline",
   "private": true,
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A local desktop git client modeled on SourceTree",
   "author": "noam",
   "homepage": "https://github.com/Noam5/treeline",
@@ -16,7 +16,9 @@
     "dist": "npm run build && electron-builder --linux",
     "deploy": "npm run dist && scripts/deploy.sh"
   },
-  "dependencies": { "express": "^4.19.0" },
+  "dependencies": {
+    "express": "^4.19.0"
+  },
   "devDependencies": {
     "concurrently": "^9.0.0",
     "electron": "^43.4.0",
