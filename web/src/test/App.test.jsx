@@ -36,6 +36,54 @@ beforeEach(() => {
   api.listDir.mockResolvedValue({ ok: true, path: '/home', parent: null, entries: [] });
 });
 
+describe('App sidebar width', () => {
+  const sidebar = () => visible().querySelector('.sidebar');
+  const dragBy = (from, to) => {
+    const splitter = visible().querySelector('.body > .col-splitter');
+    fireEvent.mouseDown(splitter, { clientX: from });
+    fireEvent.mouseMove(window, { clientX: to });
+    fireEvent.mouseUp(window, { clientX: to });
+  };
+  const open = async () => {
+    localStorage.setItem('tabs', JSON.stringify(['/r/alpha', '/r/beta']));
+    render(<App />);
+    await waitFor(() => expect(visible().textContent).toContain('commit in /r/alpha'));
+  };
+
+  it('puts the divider between the sidebar and the main area', async () => {
+    await open();
+    const splitter = visible().querySelector('.body > .col-splitter');
+    expect(splitter.previousElementSibling.className).toContain('sidebar');
+    expect(splitter.nextElementSibling.className).toContain('main');
+  });
+
+  it('drags both ways, and remembers the width', async () => {
+    await open();
+    expect(sidebar().style.width).toBe('210px');
+
+    dragBy(210, 300);
+    expect(sidebar().style.width).toBe('300px');
+    expect(localStorage.getItem('sidebarWidth')).toBe('300');
+
+    dragBy(300, 250);
+    expect(sidebar().style.width).toBe('250px');
+    expect(localStorage.getItem('sidebarWidth')).toBe('250');
+  });
+
+  it('stops at its minimum', async () => {
+    await open();
+    dragBy(210, 0);
+    expect(sidebar().style.width).toBe('120px');
+  });
+
+  it('restores the saved width and shares it across tabs', async () => {
+    localStorage.setItem('sidebarWidth', '333');
+    await open();
+    const widths = [...document.querySelectorAll('.sidebar')].map((el) => el.style.width);
+    expect(widths).toEqual(['333px', '333px']);
+  });
+});
+
 describe('App tab session', () => {
   it('restores the open tabs and the active one', async () => {
     localStorage.setItem('tabs', JSON.stringify(['/r/alpha', '/r/beta']));

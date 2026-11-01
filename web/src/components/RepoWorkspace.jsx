@@ -20,13 +20,13 @@ const LOG_PAGE = 1000;
 // One repository's entire UI and state — one of these per open tab. Everything
 // here is scoped to `repo`: the API client, the loaded history, the selection,
 // and this tab's own error/notice bars. Window-level furniture (theme, diff
-// pane height) is owned by App and passed in.
+// and sidebar sizes) is owned by App and passed in.
 //
 // Inactive tabs stay mounted so their state and scroll positions survive a
 // switch; they load on first activation rather than on mount, so restoring a
 // session does not fan out git calls across every tab at once.
 export default function RepoWorkspace({
-  repo, active = true, theme, onToggleTheme, diffHeight, onSplitterDrag,
+  repo, active = true, theme, onToggleTheme, diffHeight, onSplitterDrag, sidebarWidth, onSidebarDrag,
 }) {
   const client = useMemo(() => bindRepo(repo), [repo]);
 
@@ -105,8 +105,8 @@ export default function RepoWorkspace({
     wasMerging.current = merging;
   }, [merging]);
 
-  // Counts commit selections, so a commit's diff that answers after another
-  // row was picked is dropped rather than shown under the wrong selection.
+  // Counts commit selections, by row or by ref, so a commit's diff that answers
+  // after another pick is dropped rather than shown under the wrong selection.
   const commitDiffSeq = useRef(0);
   const showCommitDiff = async (hash) => {
     const seq = ++commitDiffSeq.current;
@@ -124,11 +124,15 @@ export default function RepoWorkspace({
   // The ref is matched against the decorations git already put on each commit.
   // A ref older than the loaded history is fetched by its full name: the
   // server extends the page down to its commit.
+  // The commit only shows in the history, so that view comes forward.
   const selectRefCommit = async (matches, fullRef) => {
+    const seq = ++commitDiffSeq.current;
+    setView('history');
     const find = (list) => list.find((c) => (c.refs || []).some(matches));
     let target = find(commits);
     if (!target && hasMore) {
       const log = await client.getLog(logLimit, fullRef);
+      if (seq !== commitDiffSeq.current) return;
       if (log.ok === false) { setError(log.error || 'Could not read the history'); return; }
       const loaded = log.commits || [];
       target = find(loaded);
@@ -141,7 +145,8 @@ export default function RepoWorkspace({
     if (!target) { setSelected(null); return; }
     setSelected(target.hash);
     setSelectedFile(null);
-    setDiff((await client.getDiff({ commit: target.hash })).patch);
+    const { patch } = await client.getDiff({ commit: target.hash });
+    if (seq === commitDiffSeq.current) setDiff(patch);
   };
   // Select a branch or a tag without checking it out: highlight it in the
   // sidebar and move the cursor to its commit. The graph has one cursor, so
@@ -150,6 +155,13 @@ export default function RepoWorkspace({
     setSelectedTag(null);
     setSelectedBranch(name);
     await selectRefCommit((r) => r.replace(/^HEAD -> /, '') === name, `refs/heads/${name}`);
+  };
+  // A remote's own HEAD is listed under the remote's bare name ("origin") but
+  // decorates its commit as "origin/HEAD".
+  const onSelectRemoteBranch = async (name) => {
+    setSelectedTag(null);
+    setSelectedBranch(name);
+    await selectRefCommit((r) => r === name || r === `${name}/HEAD`, `refs/remotes/${name}`);
   };
   const onSelectTag = async (name) => {
     setSelectedBranch(null);
@@ -360,12 +372,13 @@ export default function RepoWorkspace({
         </div>
       )}
       <div className="body">
-        <Sidebar branches={branches} stashes={stashes} view={view} onView={setView}
-          onCheckout={onCheckout} onSelectBranch={onSelectBranch} selectedBranch={selectedBranch}
+        <Sidebar width={sidebarWidth} branches={branches} stashes={stashes} view={view} onView={setView}
+          onCheckout={onCheckout} onSelectBranch={onSelectBranch} onSelectRemoteBranch={onSelectRemoteBranch} selectedBranch={selectedBranch}
           onApplyStash={onApplyStash}
           onMergeBranch={onMergeBranch} onRenameBranch={onRenameBranch} onDeleteBranch={onDeleteBranch}
           onPopStash={onPopStash} onDropStash={onDropStash} onShowStashDiff={onShowStashDiff}
           tags={tags} onDeleteTag={onDeleteTag} onSelectTag={onSelectTag} selectedTag={selectedTag} />
+        <div className="col-splitter" onMouseDown={onSidebarDrag} title="Drag to resize" />
         <div className="main">
           <div className="main-top">
             {view === 'history' && <CommitGraph commits={commits} onSelect={showCommitDiff} onCheckout={onCheckout}

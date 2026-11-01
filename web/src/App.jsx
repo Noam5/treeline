@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import * as api from './api.js';
-import { startHeightDrag } from './resize.js';
+import { startHeightDrag, startWidthDrag } from './resize.js';
 import RepoWorkspace from './components/RepoWorkspace.jsx';
 import RepoPicker from './components/RepoPicker.jsx';
 import TabStrip from './components/TabStrip.jsx';
@@ -25,6 +25,7 @@ export default function App() {
   const [error, setError] = useState(''); // failures to open a repo at all
   const [notice, setNotice] = useState('')
   const [diffHeight, setDiffHeight] = useState(() => Number(localStorage.getItem('diffHeight')) || 240);
+  const [sidebarWidth, setSidebarWidth] = useState(() => Number(localStorage.getItem('sidebarWidth')) || 210);
   const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'light');
 
   // Drag the splitter to resize the top area (files/commit or graph) vs the diff pane.
@@ -32,6 +33,12 @@ export default function App() {
     from: diffHeight,
     onSize: setDiffHeight,
     onCommit: (h) => localStorage.setItem('diffHeight', String(h)),
+  });
+
+  const startSidebarDrag = (e) => startWidthDrag(e, {
+    from: sidebarWidth, min: 120, max: 800,
+    onSize: setSidebarWidth,
+    onCommit: (w) => localStorage.setItem('sidebarWidth', String(w)),
   });
 
   useEffect(() => {
@@ -195,6 +202,8 @@ export default function App() {
           onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           diffHeight={diffHeight}
           onSplitterDrag={startDrag}
+          sidebarWidth={sidebarWidth}
+          onSidebarDrag={startSidebarDrag}
         />
       ))}
       {tabs.length === 0 && (

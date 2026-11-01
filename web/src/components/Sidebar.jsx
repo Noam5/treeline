@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import ContextMenu from './ContextMenu.jsx';
 
-export default function Sidebar({ branches, stashes, tags, view, onView, onCheckout, onSelectBranch, selectedBranch,
+export default function Sidebar({ width = 210, branches, stashes, tags, view, onView, onCheckout, onSelectBranch, onSelectRemoteBranch, selectedBranch,
   onSelectTag, selectedTag,
   onApplyStash, onMergeBranch, onRenameBranch, onDeleteBranch, onDeleteTag, onPopStash, onDropStash, onShowStashDiff }) {
   const b = branches || { current: null, local: [], remote: [] };
@@ -44,7 +44,7 @@ export default function Sidebar({ branches, stashes, tags, view, onView, onCheck
   ];
 
   return (
-    <div className="sidebar">
+    <div className="sidebar" style={{ flex: `0 0 ${width}px`, width }}>
       <div className="label">Workspace</div>
       <div className={view === 'status' ? 'active' : ''} onClick={() => onView('status')}>File Status</div>
       <div className={view === 'history' ? 'active' : ''} onClick={() => onView('history')}>History</div>
@@ -63,7 +63,14 @@ export default function Sidebar({ branches, stashes, tags, view, onView, onCheck
         </div>
       ))}
       <div className="label">Remotes</div>
-      {b.remote.map((name) => <div key={name}>☁ {name}</div>)}
+      {b.remote.map((name) => (
+        <div key={name}
+          className={name === selectedBranch ? 'selected-branch' : ''}
+          title="Click to select"
+          onClick={() => onSelectRemoteBranch(name)}>
+          ☁ {name}
+        </div>
+      ))}
       <div className="label">Tags</div>
       {tagList.length === 0
         ? <div className="sidebar-empty">No tags</div>

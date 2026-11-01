@@ -236,9 +236,10 @@ body {
 
 /* ---- Body / sidebar ---- */
 .body { display: flex; flex: 1; min-height: 0; }
+/* Width comes from the splitter; the max keeps it sane in a narrow window. */
 .sidebar {
-  width: 210px; padding: 8px 0; background: var(--bg-alt);
-  border-right: 1px solid var(--border); font-size: 13px; overflow: auto;
+  max-width: 60%; padding: 8px 0; background: var(--bg-alt);
+  font-size: 13px; overflow: auto;
 }
 .sidebar .label {
   text-transform: uppercase; font-size: 10px; font-weight: 600; letter-spacing: .04em;

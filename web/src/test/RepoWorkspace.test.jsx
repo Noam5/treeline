@@ -470,6 +470,76 @@ describe('RepoWorkspace tag selection', () => {
   });
 });
 
+describe('RepoWorkspace branch selection', () => {
+  const log = [
+    { hash: 'ccccccc3', parents: ['bbbbbbb2'], subject: 'newest', author: 'a', email: 'a@b',
+      date: '2026-03-01', refs: ['HEAD -> main'], lane: 0, connectors: [], color: '#000' },
+    { hash: 'bbbbbbb2', parents: ['aaaaaaa1'], subject: 'tip of topic', author: 'a', email: 'a@b',
+      date: '2026-02-01', refs: ['topic'], lane: 0, connectors: [], color: '#000' },
+    { hash: 'aaaaaaa1', parents: [], subject: 'on the remote', author: 'a', email: 'a@b',
+      date: '2026-01-01', refs: ['origin/main', 'origin/HEAD'], lane: 0, connectors: [], color: '#000' },
+  ];
+
+  function mountBranches() {
+    clients['/repos/branches'] = {
+      repo: '/repos/branches',
+      getLog: vi.fn().mockResolvedValue({ commits: log }),
+      getStatus: vi.fn().mockResolvedValue({ staged: [], unstaged: [], untracked: [] }),
+      getBranches: vi.fn().mockResolvedValue({
+        current: 'main', local: ['main', 'topic'],
+        // git's short name for refs/remotes/origin/HEAD is plain "origin".
+        remote: ['origin', 'origin/main'],
+      }),
+      getStashes: vi.fn().mockResolvedValue({ stashes: [] }),
+      getTags: vi.fn().mockResolvedValue({ tags: [] }),
+      getDiff: vi.fn().mockImplementation(async ({ commit }) => ({ patch: `diff --git a/${commit} b/${commit}\n+x` })),
+    };
+    return mount('/repos/branches');
+  }
+  const rowOf = (subject) => screen.getByText(subject).closest('.graph-row');
+
+  it('brings the history forward when a branch is clicked in another view', async () => {
+    const { container } = mountBranches();
+    fireEvent.click(await screen.findByText('File Status'));
+    expect(screen.queryByText('tip of topic')).toBeNull();
+
+    fireEvent.click(await screen.findByText('⑂ topic'));
+
+    await waitFor(() => expect(rowOf('tip of topic').className).toContain('selected'));
+    expect(container.querySelector('.selected-branch').textContent).toContain('topic');
+  });
+
+  it('selects the latest commit of a clicked remote branch', async () => {
+    const { container } = mountBranches();
+    const c = clients['/repos/branches'];
+    fireEvent.click(await screen.findByText('☁ origin/main'));
+    await waitFor(() => expect(rowOf('on the remote').className).toContain('selected'));
+    await waitFor(() => expect(c.getDiff).toHaveBeenCalledWith({ commit: 'aaaaaaa1' }));
+    expect(container.querySelector('.selected-branch').textContent).toContain('origin/main');
+  });
+
+  it("selects what a remote's HEAD points at when its row is clicked", async () => {
+    mountBranches();
+    fireEvent.click(await screen.findByText('☁ origin'));
+    await waitFor(() => expect(rowOf('on the remote').className).toContain('selected'));
+  });
+
+  it('shows the last clicked branch\'s diff when an earlier one answers late', async () => {
+    mountBranches();
+    const c = clients['/repos/branches'];
+    let answerTopic;
+    c.getDiff.mockImplementationOnce(() => new Promise((r) => { answerTopic = r; }));
+    fireEvent.click(await screen.findByText('⑂ topic'));
+    await waitFor(() => expect(answerTopic).toBeTruthy());
+    fireEvent.click(await screen.findByText('☁ origin/main'));
+    await waitFor(() => expect(c.getDiff).toHaveBeenCalledWith({ commit: 'aaaaaaa1' }));
+    await screen.findAllByText(/aaaaaaa1/);
+    answerTopic({ patch: 'diff --git a/stale b/stale\n+stale' });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryAllByText(/stale/)).toHaveLength(0);
+  });
+});
+
 describe('RepoWorkspace history paging and refresh', () => {
   it('asks for a page of history, and a bigger one when the graph wants more', async () => {
     api.bindRepo.mockImplementation((repo) => (clients[repo] ??= {
