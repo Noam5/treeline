@@ -5,6 +5,7 @@ import { buildTabMenuTemplate, focusExistingWindow, pickRepoDir, resolveWebDist,
 const isDev = !app.isPackaged;
 const VITE_URL = 'http://127.0.0.1:5173';
 const PRELOAD = fileURLToPath(new URL('preload.cjs', import.meta.url));
+const ICON = fileURLToPath(new URL('../build/icon.png', import.meta.url));
 
 // Only one copy of the app runs at a time. A second launch used to find the
 // usual port taken, fall back to an ephemeral one and open a window with an
@@ -82,6 +83,10 @@ async function start() {
     width: 1400,
     height: 900,
     title: 'Treeline',
+    // Handed to the window directly so the taskbar need not resolve it through
+    // treeline.desktop and the icon theme, which a shell started before the app
+    // was installed can fail to do, and which dev runs have no entry for at all.
+    icon: ICON,
     backgroundColor: '#181a1f',
     webPreferences: { contextIsolation: true, nodeIntegration: false, preload: PRELOAD },
   });

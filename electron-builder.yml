@@ -5,6 +5,8 @@ directories:
   buildResources: build
 files:
   - electron/**
+  # buildResources are left out of the app unless named. main.js loads this one.
+  - build/icon.png
   - "!electron/test/**"
   - server/src/**
   - web/dist/**
